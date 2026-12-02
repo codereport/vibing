@@ -138,3 +138,23 @@ test('finishing the last season moves an ended show to Done; clearing it revives
   assert.equal(showState(finished, metadata).status, 'done');
   assert.equal(showState({ ...finished, ...cycleSeason(finished, metadata, 5) }, metadata).status, 'waiting');
 });
+
+test('a stopped season stays visible without metadata and its box resumes watching', () => {
+  const stopped = { ...show, watchedThrough: 6, watching: false, stoppedAt: { season: 7, episode: 3 } };
+  for (const metadata of [undefined, release(2), release(10)]) {
+    const boxes = seasonBoxes(stopped, metadata);
+    assert.equal(boxes.find(box => box.number === 7).status, 'stopped');
+    assert.ok(boxes.filter(box => box.number <= 6).every(box => box.status === 'done'));
+    const resumed = { ...stopped, ...cycleSeason(stopped, metadata, 7) };
+    assert.equal(resumed.stoppedAt, null);
+    assert.equal(resumed.watchedThrough, 6);
+    assert.equal(showState(resumed, metadata).status, 'watching');
+  }
+});
+
+test('editing other seasons of a stopped show clears the marker and follows watch order', () => {
+  const stopped = { ...show, watchedThrough: 2, stoppedAt: { season: 3, episode: 4 } };
+  const metadata = release(5);
+  assert.deepEqual(cycleSeason(stopped, metadata, 2), { watchedThrough: 1, watching: false, stoppedAt: null });
+  assert.deepEqual(cycleSeason(stopped, metadata, 4), { watchedThrough: 3, watching: true, stoppedAt: null });
+});

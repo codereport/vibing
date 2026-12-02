@@ -12,7 +12,12 @@ export async function applyProgress(payload, { configPath = defaultConfigPath, c
   const updates = importedProgress(config, payload);
   const shows = config.shows.map(show => mergedShow(show, updates[show.id]));
   const count = Object.keys(updates).length;
-  const changed = shows.some((show, index) => show.watching !== config.shows[index].watching || show.watchedThrough !== config.shows[index].watchedThrough || show.solo !== config.shows[index].solo);
+  const changed = shows.some((show, index) => {
+    const previous = config.shows[index];
+    return show.watching !== previous.watching || show.watchedThrough !== previous.watchedThrough ||
+      show.solo !== previous.solo || show.stoppedAt?.season !== previous.stoppedAt?.season ||
+      show.stoppedAt?.episode !== previous.stoppedAt?.episode;
+  });
   if (changed && !checkOnly) {
     const temporary = `${configPath}.${randomUUID()}.tmp`;
     try {

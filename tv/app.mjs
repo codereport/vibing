@@ -4,10 +4,10 @@ const $ = selector => document.querySelector(selector);
 const STORAGE_KEY = 'vibing.tv.progress.v1';
 const editableHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1', '0.0.0.0']);
 const canEditProgress = editableHosts.has(location.hostname) || location.hostname.endsWith('.localhost');
-const statusNames = { watching: 'Watching', ready: 'Ready to watch', waiting: 'Waiting', done: 'Finished' };
-const seasonNames = { done: 'Done', watching: 'Watching', unwatched: 'Not watched' };
-const seasonIcons = { done: '✓', watching: '▶', unwatched: '○' };
-const nextSeasonStatus = { unwatched: 'watching', watching: 'done', done: 'unwatched' };
+const statusNames = { watching: 'Watching', ready: 'Ready to watch', waiting: 'Waiting', done: 'Finished', stopped: 'Stopped watching' };
+const seasonNames = { done: 'Done', watching: 'Watching', unwatched: 'Not watched', stopped: 'Stopped watching' };
+const seasonIcons = { done: '✓', watching: '▶', unwatched: '○', stopped: '■' };
+const nextSeasonStatus = { unwatched: 'watching', watching: 'done', done: 'unwatched', stopped: 'watching' };
 let config;
 let releases = { shows: {} };
 let progress = {};
@@ -125,7 +125,10 @@ function makeRow({ show, release, state }) {
   season.append(boxes);
 
   const date = element('div', 'date-cell');
-  if (state.premiere && state.status !== 'done') {
+  if (state.status === 'stopped') {
+    date.textContent = `Stopped · S${show.stoppedAt.season} E${show.stoppedAt.episode}`;
+    date.title = `Stopped watching after season ${show.stoppedAt.season}, episode ${show.stoppedAt.episode}`;
+  } else if (state.premiere && state.status !== 'done') {
     const value = element('time', '', dateLabel(state.premiere));
     value.dateTime = state.premiere;
     value.setAttribute('aria-label', `Season ${state.season} ${state.available ? 'premiered' : 'premieres'} ${dateLabel(state.premiere)}`);
@@ -141,7 +144,7 @@ function makeRow({ show, release, state }) {
 }
 
 function renderUpcoming(all) {
-  const future = all.filter(entry => entry.state.status !== 'done' && entry.state.premiere && !entry.state.available)
+  const future = all.filter(entry => !['done', 'stopped'].includes(entry.state.status) && entry.state.premiere && !entry.state.available)
     .toSorted((a, b) => a.state.premiere.localeCompare(b.state.premiere)).slice(0, 4);
   const nodes = future.map(({ show, state }) => {
     const item = element('div', 'upcoming-item');
@@ -161,15 +164,17 @@ function renderUpcoming(all) {
 function render() {
   if (!config) return;
   const all = entries();
-  const active = all.filter(entry => entry.state.status !== 'done');
+  const active = all.filter(entry => !['done', 'stopped'].includes(entry.state.status));
   const done = all.filter(entry => entry.state.status === 'done');
+  const stopped = all.filter(entry => entry.state.status === 'stopped');
   const counts = { watching: 0, ready: 0, waiting: 0 };
   active.forEach(entry => counts[entry.state.status]++);
   $('#active-count').textContent = active.length;
   $('#done-count').textContent = done.length;
+  $('#stopped-count').textContent = stopped.length;
   $('#all-count').textContent = active.length;
   for (const [status, count] of Object.entries(counts)) $(`#${status}-count`).textContent = count;
-  $('#filters').hidden = tab === 'done';
+  $('#filters').hidden = tab !== 'active';
   $('#collection-panel').setAttribute('aria-labelledby', `${tab}-tab`);
   document.querySelectorAll('[data-tab]').forEach(button => {
     const selected = button.dataset.tab === tab;
@@ -183,18 +188,19 @@ function render() {
     button.setAttribute('aria-pressed', String(selected));
   });
   const query = $('#search').value.trim().toLocaleLowerCase();
-  const visible = (tab === 'done' ? done : active)
-    .filter(entry => (tab === 'done' || filter === 'all' || entry.state.status === filter) && `${entry.show.title} ${entry.release?.network ?? ''} ${entry.show.note ?? ''}`.toLocaleLowerCase().includes(query))
+  const visible = ({ active, done, stopped })[tab]
+    .filter(entry => (tab !== 'active' || filter === 'all' || entry.state.status === filter) && `${entry.show.title} ${entry.release?.network ?? ''} ${entry.show.note ?? ''}`.toLocaleLowerCase().includes(query))
     .toSorted(compareEntries);
   if (visible.length) $('#show-list').replaceChildren(...visible.map(makeRow));
   else {
     const empty = element('div', 'empty-state');
     const noDone = tab === 'done' && !done.length && !query;
-    empty.append(element('strong', '', noDone ? 'The story’s still going.' : 'Nothing on this channel.'), document.createTextNode(noDone ? 'Finish every season of an ended show and it will land here.' : 'Try another search or filter.'));
+    const noStopped = tab === 'stopped' && !stopped.length && !query;
+    empty.append(element('strong', '', noDone ? 'The story’s still going.' : noStopped ? 'No stopped shows.' : 'Nothing on this channel.'), document.createTextNode(noDone ? 'Finish every season of an ended show and it will land here.' : noStopped ? 'Stopped shows appear here with the last episode you watched.' : 'Try another search or filter.'));
     $('#show-list').replaceChildren(empty);
   }
   $('#show-list').setAttribute('aria-busy', 'false');
-  $('#list-summary').textContent = `${visible.length} show${visible.length === 1 ? '' : 's'} ${tab === 'done' ? 'finished' : 'in the mix'}${query ? ` matching “${$('#search').value.trim()}”` : ''}.`;
+  $('#list-summary').textContent = `${visible.length} show${visible.length === 1 ? '' : 's'} ${tab === 'done' ? 'finished' : tab === 'stopped' ? 'stopped' : 'in the mix'}${query ? ` matching “${$('#search').value.trim()}”` : ''}.`;
   renderUpcoming(all);
 }
 
@@ -253,7 +259,12 @@ function edit(id) {
   for (let number = 1; number <= maxSeason; number++) options.push(new Option(`Season ${number}`, String(number)));
   $('#watched-through').replaceChildren(...options);
   $('#watched-through').value = String(show.watchedThrough);
-  $('#currently-watching').checked = show.watching && state.status !== 'done';
+  $('#currently-watching').checked = show.watching && !['done', 'stopped'].includes(state.status);
+  $('#stopped-watching').checked = Boolean(show.stoppedAt);
+  $('#stopped-season').value = String(show.stoppedAt?.season ?? state.season);
+  $('#stopped-season').max = String(Math.min(show.seasonLimit ?? 1000, 1000));
+  $('#stopped-episode').value = String(show.stoppedAt?.episode ?? 1);
+  syncStoppedFields();
   let source;
   try {
     const url = new URL(release?.url);
@@ -267,18 +278,40 @@ function edit(id) {
 $('#watched-through').addEventListener('change', () => {
   // Finishing a season stops watching until the viewer explicitly starts another.
   $('#currently-watching').checked = false;
+  $('#stopped-season').value = String(Number($('#watched-through').value) + 1);
 });
+
+function syncStoppedFields() {
+  const stopped = $('#stopped-watching').checked;
+  if (stopped) $('#currently-watching').checked = false;
+  $('#stopped-fields').hidden = !stopped;
+  $('#stopped-fields').querySelectorAll('input').forEach(input => { input.disabled = !canEditProgress || !stopped; });
+  $('#watched-through').disabled = !canEditProgress || stopped;
+  $('#currently-watching').disabled = !canEditProgress || stopped;
+}
+
+$('#stopped-watching').addEventListener('change', syncStoppedFields);
 
 $('#progress-form').addEventListener('submit', event => {
   event.preventDefault();
   if (!canEditProgress || !config || !editingId) return;
-  const value = { watchedThrough: Number($('#watched-through').value), watching: $('#currently-watching').checked };
+  const stoppedAt = $('#stopped-watching').checked ? { season: Number($('#stopped-season').value), episode: Number($('#stopped-episode').value) } : null;
+  const value = {
+    watchedThrough: stoppedAt ? stoppedAt.season - 1 : Number($('#watched-through').value),
+    watching: !stoppedAt && $('#currently-watching').checked,
+    stoppedAt,
+  };
   if (!validProgress(value)) return;
   const saved = updateProgress(editingId, value);
   const entry = config.shows.find(show => show.id === editingId);
   const state = showState(mergedShow(entry, progress[editingId]), releases.shows[editingId]);
   $('#progress-dialog').close();
-  notify(saved ? (state.status === 'done' ? `${entry.title} moved to Done. That’s a wrap.` : 'Progress saved in this browser. Save to repository when ready.') : 'Progress updated for this visit. Save to repository or Export to keep it.');
+  if (state.status === 'stopped') setTab('stopped');
+  else if (tab === 'stopped') setTab(state.status === 'done' ? 'done' : 'active');
+  $(`#${tab}-tab`).focus({ preventScroll: true });
+  const message = state.status === 'stopped' ? `${entry.title} · Stopped after S${stoppedAt.season} E${stoppedAt.episode}. Save to repository when ready.`
+    : state.status === 'done' ? `${entry.title} moved to Done. That’s a wrap.` : 'Progress saved in this browser. Save to repository when ready.';
+  notify(saved ? message : 'Progress updated for this visit. Save to repository or Export to keep it.');
 });
 $('#close-dialog').addEventListener('click', () => $('#progress-dialog').close());
 $('#progress-dialog').addEventListener('click', event => {
@@ -291,7 +324,9 @@ document.querySelectorAll('[data-tab]').forEach(button => button.addEventListene
 $('.tabs').addEventListener('keydown', event => {
   if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
     event.preventDefault();
-    setTab(event.key === 'Home' ? 'active' : event.key === 'End' ? 'done' : tab === 'active' ? 'done' : 'active');
+    const tabs = [...document.querySelectorAll('[data-tab]')].map(button => button.dataset.tab);
+    const next = (tabs.indexOf(tab) + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+    setTab(event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) : tabs[next]);
     $(`#${tab}-tab`).focus();
   }
 });
@@ -421,6 +456,7 @@ async function init() {
     $('#import-file').disabled = false;
     $('#save-repository').disabled = false;
     $('#progress-form').querySelectorAll('input, select, button[type="submit"]').forEach(input => { input.disabled = false; });
+    syncStoppedFields();
     $('#progress-status').textContent = 'Local progress · Save to repository when ready';
   }
 }

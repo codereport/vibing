@@ -38,6 +38,7 @@ On a published hostname, season boxes and titles are read-only and the import an
 - **No highlight — Waiting:** caught up, a future premiere, or no date announced yet.
 - **Purple checked circle — Solo:** marked for watching on your own. The title turns purple and shows a **Solo** label; season progress and row status colors still work independently.
 - **Done:** TVmaze says the series has ended and every listed season is finished. An ended series with unwatched seasons stays Active.
+- **Stopped:** shows you’ve stopped watching live in their own tab, with the last episode watched (for example, **Stopped · S2 E4**). They stay out of Active and the upcoming calendar, even when new seasons premiere.
 
 Active shows are grouped Watching, Ready, then Waiting. Waiting shows are sorted by premiere date, nearest first, with unannounced dates at the bottom.
 
@@ -50,6 +51,8 @@ Locally, clicking a box cycles **not watched → watching → done → not watch
 The circle next to each title toggles solo watching on localhost. Solo selections are saved with progress in the browser, JSON exports, imports, and **Save to repository**, and remain visible on the published watchlist. Changing seasons leaves the solo selection in place. Older progress exports without a `solo` field still import and preserve existing solo selections.
 
 Locally, click a show title to set the last season finished and whether you’re watching the next one. Changing the finished season clears the watching checkbox; check it again if you’ve already started the following season. State updates immediately and is saved in local storage. A season becomes Ready on its premiere date using the viewer’s local calendar, including between weekly updates. Release dates describe the original premiere, not availability on a particular Canadian streaming service.
+
+To stop watching partway through a show, open its title on localhost, check **I’ve stopped watching**, and enter the season and **Last episode watched**. Click **Save progress**, then **Save to repository** to persist it to `shows.json`. Earlier seasons are marked finished; the selected season gets a **■** box. To resume, open the show in **Stopped**, uncheck the option, and optionally check **I’m watching the next season**. Clicking a season box also clears the stopped marker and updates season progress normally; clicking the **■** box resumes that season. Stopped positions are kept in browser storage, exports, imports, and repository saves, and appear on the published read-only watchlist.
 
 `watchedThrough` means full seasons finished, not the season currently being watched. The Wire starts at season 1 because its current season wasn’t supplied; adjust it in the editor. All three emoji-marked shows start Watching, including VisionQuest. The four shows described as waiting start caught up to their latest aired season at setup (Black Mirror 7, 3 Body Problem 1, Silo 3, Severance 2). Doctor Who uses the 2005 series containing **Blink, S3 E10**. The US Traitors listing numbers New Blood as season 5; Love Is Blind starts at season 11.
 
@@ -91,7 +94,7 @@ To refresh locally:
 python tv/scripts/update_releases.py
 ```
 
-To add a show, add a unique `id`, `title`, verified `tvmazeId`, `watching`, and `watchedThrough` to `tv/shows.json`, then refresh. Optional `solo` is a boolean, defaulting to false; `note` appears in the progress editor. To verify an ID, search `https://api.tvmaze.com/search/shows?q=TITLE` and check the network and original premiere. This avoids confusing remakes and international editions.
+To add a show, add a unique `id`, `title`, verified `tvmazeId`, `watching`, and `watchedThrough` to `tv/shows.json`, then refresh. Optional `solo` is a boolean, defaulting to false; `note` appears in the progress editor. Optional `stoppedAt` records `{ "season": 2, "episode": 4 }`, meaning the last episode watched; `null` clears it. Both numbers must be integers from 1–1000. Older exports without `stoppedAt` preserve an existing stopped marker. To verify an ID, search `https://api.tvmaze.com/search/shows?q=TITLE` and check the network and original premiere. This avoids confusing remakes and international editions.
 
 ## Checks
 

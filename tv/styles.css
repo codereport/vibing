@@ -79,6 +79,8 @@ a { color: inherit; text-underline-offset: 3px; }
 .season-icon { font-size: 10px; }
 .season-box.season-done { background: #2b4024; border-color: #607c47; color: #c6e7a5; }
 .season-box.season-watching { background: #4a3c1c; border-color: #a1843e; color: #f0d287; }
+.season-box.season-stopped { background: #34251f; border-color: #916b58; color: #deb39c; }
+.stopped .date-cell { color: #deb39c; }
 button.season-box:hover { filter: brightness(1.25); border-color: currentColor; }
 .date-cell { min-width: 0; font-size: 10px; color: var(--muted); line-height: 1.35; }
 .date-cell time { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -136,6 +138,9 @@ dialog h2 { font-size: 34px; margin-top: 10px; overflow-wrap: anywhere; }
 .show-note { font-size: 12px; line-height: 1.7; padding: 12px; background: var(--hover); border-radius: 5px; }
 .field-label { display: block; font-size: 12px; font-weight: 550; margin: 23px 0 9px; }
 select { width: 100%; padding: 10px; border: 1px solid #445037; border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 13px; }
+.episode-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.episode-fields .field-label { margin-top: 0; }
+.episode-fields input { width: 100%; padding: 10px; border: 1px solid #445037; border-radius: 5px; background: var(--paper); color: var(--ink); font-size: 13px; }
 .watching-checkbox { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 18px 0; }
 .watching-checkbox input { accent-color: #a4c97c; height: 16px; width: 16px; }
 .dialog-hint { font-size: 11px; color: var(--muted); line-height: 1.8; }
@@ -161,8 +166,8 @@ select { width: 100%; padding: 10px; border: 1px solid #445037; border-radius: 5
 }
 @media (max-width: 520px) {
   .page { padding: 15px 14px 0; }
-  .collection-toolbar { height: 40px; }
-  .tabs { gap: 20px; }
+  .collection-toolbar { height: auto; min-height: 40px; flex-wrap: wrap; gap: 10px; padding-bottom: 10px; }
+  .tabs { height: 30px; gap: 18px; }
   .tab { font-size: 12px; }
   .search input { width: 105px; font-size: 10px; }
   .filters { padding: 12px 0; gap: 3px; justify-content: space-between; }

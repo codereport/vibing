@@ -80,6 +80,25 @@ test('repository saves detect solo-only changes, preserve solo on legacy imports
   assert.deepEqual(await applyProgress(clearSolo, { configPath }), { count: 1, changed: false });
 });
 
+test('repository saves detect stopped episode changes, preserve legacy markers, and persist resuming', async t => {
+  const { configPath } = await fixture(t);
+  const stopped = { version: 1, shows: [{ ...config.shows[0], watching: false, stoppedAt: { season: 2, episode: 4 } }] };
+  assert.deepEqual(await applyProgress(stopped, { configPath, checkOnly: true }), { count: 1, changed: true });
+  assert.deepEqual(JSON.parse(await readFile(configPath, 'utf8')), config);
+  assert.deepEqual(await applyProgress(stopped, { configPath }), { count: 1, changed: true });
+  assert.deepEqual(JSON.parse(await readFile(configPath, 'utf8')).shows[0], stopped.shows[0]);
+  assert.deepEqual(await applyProgress(stopped, { configPath }), { count: 1, changed: false });
+  stopped.shows[0].stoppedAt.episode = 5;
+  assert.deepEqual(await applyProgress(stopped, { configPath }), { count: 1, changed: true });
+  assert.deepEqual(JSON.parse(await readFile(configPath, 'utf8')).shows[0].stoppedAt, { season: 2, episode: 5 });
+  await applyProgress(payload('first', 1), { configPath });
+  assert.deepEqual(JSON.parse(await readFile(configPath, 'utf8')).shows[0].stoppedAt, { season: 2, episode: 5 });
+  stopped.shows[0].stoppedAt = null;
+  stopped.shows[0].watching = true;
+  assert.deepEqual(await applyProgress(stopped, { configPath }), { count: 1, changed: true });
+  assert.equal(JSON.parse(await readFile(configPath, 'utf8')).shows[0].stoppedAt, null);
+});
+
 test('validation rejects invalid exports atomically and leaves no temporary files', async t => {
   const { root, configPath, source } = await fixture(t);
   for (const imported of [
@@ -88,6 +107,7 @@ test('validation rejects invalid exports atomically and leaves no temporary file
     { version: 1, shows: [...payload().shows, ...payload().shows] },
     { version: 1, shows: [{ id: 'first', watching: 'yes', watchedThrough: 2 }] },
     { version: 1, shows: [{ id: 'first', watching: false, watchedThrough: 2, solo: 'yes' }] },
+    { version: 1, shows: [...payload().shows, { id: 'second', watching: false, watchedThrough: 2, stoppedAt: { season: 3, episode: 0 } }] },
     { version: 1, shows: [...payload().shows, null] },
   ]) {
     await assert.rejects(applyProgress(imported, { configPath }));
@@ -160,6 +180,21 @@ test('concurrent partial saves merge without losing changes', async t => {
   const results = await Promise.all([post(payload('first', 5)), post(payload('second', 6))]);
   assert.ok(results.every(result => result.status === 200));
   assert.deepEqual(JSON.parse(await readFile(configPath, 'utf8')).shows.map(show => show.watchedThrough), [5, 6]);
+});
+
+test('the local save API persists stopped positions and rejects invalid episode numbers', async t => {
+  const { configPath, post } = await localServer(t);
+  const stopped = payload('first', 1);
+  stopped.shows[0].stoppedAt = { season: 2, episode: 4 };
+  assert.equal((await post(stopped)).status, 200);
+  const source = await readFile(configPath, 'utf8');
+  assert.deepEqual(JSON.parse(source).shows[0].stoppedAt, { season: 2, episode: 4 });
+  stopped.shows[0].stoppedAt.episode = 0;
+  assert.equal((await post(stopped)).status, 400);
+  assert.equal(await readFile(configPath, 'utf8'), source);
+  stopped.shows[0].stoppedAt = null;
+  assert.equal((await post(stopped)).status, 200);
+  assert.equal(JSON.parse(await readFile(configPath, 'utf8')).shows[0].stoppedAt, null);
 });
 
 test('the save server rejects foreign hosts and origins, non-JSON bodies, and oversized data', async t => {

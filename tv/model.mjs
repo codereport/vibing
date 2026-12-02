@@ -14,31 +14,48 @@ export function showState(show, release, today = localDate()) {
   const premiere = next?.premiereDate ?? null;
   const available = Boolean(premiere && premiere <= today);
   let status = 'waiting';
-  if (release?.status === 'Ended' && latest > 0 && show.watchedThrough >= latest) status = 'done';
+  if (show.stoppedAt) status = 'stopped';
+  else if (release?.status === 'Ended' && latest > 0 && show.watchedThrough >= latest) status = 'done';
   else if (show.watching && season <= (show.seasonLimit ?? Infinity)) status = 'watching';
   else if (available) status = 'ready';
   return { status, season, premiere, latest, available, endDate: next?.endDate ?? null };
 }
 
 export function validProgress(value) {
-  return value && typeof value.watching === 'boolean' && Number.isSafeInteger(value.watchedThrough) && value.watchedThrough >= 0 && value.watchedThrough <= 1000 && (value.solo === undefined || typeof value.solo === 'boolean');
+  const stopped = value?.stoppedAt;
+  const validStop = stopped === undefined || stopped === null || (
+    !Array.isArray(stopped) &&
+    Number.isSafeInteger(stopped.season) && stopped.season >= 1 && stopped.season <= 1000 &&
+    Number.isSafeInteger(stopped.episode) && stopped.episode >= 1 && stopped.episode <= 1000
+  );
+  return value && typeof value.watching === 'boolean' && Number.isSafeInteger(value.watchedThrough) && value.watchedThrough >= 0 && value.watchedThrough <= 1000 && (value.solo === undefined || typeof value.solo === 'boolean') && validStop;
+}
+
+function optionalProgress(value) {
+  return {
+    ...(value.solo === undefined ? {} : { solo: value.solo }),
+    ...(value.stoppedAt === undefined ? {} : {
+      stoppedAt: value.stoppedAt === null ? null : { season: value.stoppedAt.season, episode: value.stoppedAt.episode },
+    }),
+  };
 }
 
 export function mergedShow(show, saved) {
-  return validProgress(saved) ? { ...show, watching: saved.watching, watchedThrough: saved.watchedThrough, ...(saved.solo === undefined ? {} : { solo: saved.solo }) } : { ...show };
+  return validProgress(saved) ? { ...show, watching: saved.watching, watchedThrough: saved.watchedThrough, ...optionalProgress(saved) } : { ...show };
 }
 
 export function seasonBoxes(show, release) {
   const known = listedSeasons(show, release).map(season => season.number).filter(number => Number.isSafeInteger(number) && number <= 1000);
   const state = showState(show, release);
   const watching = state.status === 'watching' ? state.season : null;
+  const current = show.stoppedAt?.season ?? show.watchedThrough + 1;
   // Keep recorded progress visible even if a release check temporarily omits it.
-  const total = Math.min(show.seasonLimit ?? Infinity, Math.max(...known, show.watchedThrough, watching ?? 0, known.length ? 0 : 5));
+  const total = Math.min(show.seasonLimit ?? Infinity, Math.max(...known, show.watchedThrough, watching ?? 0, show.stoppedAt?.season ?? 0, known.length ? 0 : 5));
   // Center the window on the next season, keeping recent progress in reach.
-  const first = Math.max(1, Math.min(show.watchedThrough - 1, total - 4));
+  const first = Math.max(1, Math.min(current - 2, total - 4));
   return Array.from({ length: Math.min(5, total - first + 1) }, (_, index) => {
     const number = first + index;
-    const status = number <= show.watchedThrough ? 'done' : number === watching ? 'watching' : 'unwatched';
+    const status = number === show.stoppedAt?.season ? 'stopped' : number <= show.watchedThrough ? 'done' : number === watching ? 'watching' : 'unwatched';
     return { number, status };
   });
 }
@@ -49,7 +66,8 @@ export function cycleSeason(show, release, number) {
   // Progress is a completed prefix with at most one season being watched.
   return {
     watchedThrough: season.status === 'watching' ? number : number - 1,
-    watching: season.status === 'unwatched',
+    watching: season.status === 'unwatched' || season.status === 'stopped',
+    ...(show.stoppedAt ? { stoppedAt: null } : {}),
   };
 }
 
@@ -65,14 +83,14 @@ export function importedProgress(config, imported) {
       throw new Error('The file contains invalid progress.');
     }
     seen.add(show.id);
-    if (known.has(show.id)) updates[show.id] = { watching: show.watching, watchedThrough: show.watchedThrough, ...(show.solo === undefined ? {} : { solo: show.solo }) };
+    if (known.has(show.id)) updates[show.id] = { watching: show.watching, watchedThrough: show.watchedThrough, ...optionalProgress(show) };
   }
   if (!Object.keys(updates).length) throw new Error('This file has no shows from your watchlist.');
   return updates;
 }
 
 export function compareEntries(a, b) {
-  const rank = { watching: 0, ready: 1, waiting: 2, done: 3 };
+  const rank = { watching: 0, ready: 1, waiting: 2, done: 3, stopped: 4 };
   const groupOrder = rank[a.state.status] - rank[b.state.status];
   if (groupOrder || a.state.status !== 'waiting') return groupOrder;
   if (!a.state.premiere) return b.state.premiere ? 1 : 0;

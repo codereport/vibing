@@ -116,6 +116,41 @@ test('imports accept solo and legacy progress while ignoring catalog metadata', 
   assert.throws(() => importedProgress(config, { version: 1, shows: [{ ...show, solo: 'yes' }] }), /invalid progress/);
 });
 
+test('stopped shows stay stopped across premieres, release refreshes, and ended status', () => {
+  const stopped = { ...show, stoppedAt: { season: 2, episode: 4 } };
+  for (const metadata of [undefined, release, { ...release, status: 'Ended' }]) {
+    for (const date of [today, '2026-11-05']) {
+      assert.equal(showState(stopped, metadata, date).status, 'stopped');
+    }
+  }
+  assert.equal(showState({ ...stopped, watching: true }, release, today).status, 'stopped');
+  const resumed = mergedShow(stopped, { watching: true, watchedThrough: 1, stoppedAt: null });
+  assert.equal(showState(resumed, release, today).status, 'watching');
+});
+
+test('stopped positions import and merge without catalog metadata and can be explicitly cleared', () => {
+  const config = { version: 1, shows: [show] };
+  const position = { season: 2, episode: 4 };
+  const saved = { watching: false, watchedThrough: 1, stoppedAt: position };
+  const imported = importedProgress(config, { version: 1, shows: [{ ...saved, id: show.id, title: 'Forged', stoppedAt: { ...position, note: 'Forged' } }] });
+  assert.deepEqual(imported, { [show.id]: saved });
+  const stopped = mergedShow({ ...show, solo: true }, imported[show.id]);
+  assert.deepEqual(stopped, { ...show, solo: true, stoppedAt: position });
+  assert.deepEqual(mergedShow(stopped, show), stopped);
+  assert.equal(mergedShow(stopped, { ...saved, stoppedAt: null }).stoppedAt, null);
+  assert.deepEqual(importedProgress(config, { version: 1, shows: [{ ...show, stoppedAt: null }] })[show.id].stoppedAt, null);
+});
+
+test('invalid stopped positions are rejected rather than overriding saved progress', () => {
+  const config = { version: 1, shows: [show] };
+  for (const stoppedAt of [false, true, 'S2E4', [], {}, { season: 2 }, { season: 0, episode: 4 }, { season: 2, episode: -1 }, { season: 1.5, episode: 4 }, { season: 2, episode: '4' }, { season: 1001, episode: 4 }, { season: 2, episode: 1001 }]) {
+    const invalid = { ...show, stoppedAt };
+    assert.ok(!validProgress(invalid));
+    assert.deepEqual(mergedShow(show, invalid), show);
+    assert.throws(() => importedProgress(config, { version: 1, shows: [invalid] }), /invalid progress/);
+  }
+});
+
 test('Cowboy Bebop uses the original 1998 anime and follows its single season into Done', () => {
   const config = JSON.parse(readFileSync(new URL('../shows.json', import.meta.url)));
   const releases = JSON.parse(readFileSync(new URL('../releases.json', import.meta.url)));

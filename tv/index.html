@@ -22,6 +22,7 @@
             <div class="tabs" role="tablist" aria-label="Show collection">
               <button id="active-tab" class="tab selected" role="tab" aria-selected="true" aria-controls="collection-panel" data-tab="active">Active <span id="active-count">—</span></button>
               <button id="done-tab" class="tab" role="tab" aria-selected="false" aria-controls="collection-panel" tabindex="-1" data-tab="done">Done <span id="done-count">—</span></button>
+              <button id="stopped-tab" class="tab" role="tab" aria-selected="false" aria-controls="collection-panel" tabindex="-1" data-tab="stopped">Stopped <span id="stopped-count">—</span></button>
             </div>
             <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span class="sr-only">Search shows</span><input id="search" type="search" placeholder="Find a show…" autocomplete="off"></label>
           </div>
@@ -69,6 +70,14 @@
       <label class="field-label" for="watched-through">Last season finished</label>
       <select id="watched-through" name="watchedThrough" disabled></select>
       <label class="watching-checkbox"><input id="currently-watching" name="watching" type="checkbox" disabled><span>I’m watching the next season</span></label>
+      <label class="watching-checkbox"><input id="stopped-watching" name="stoppedWatching" type="checkbox" disabled><span>I’ve stopped watching</span></label>
+      <div id="stopped-fields" hidden>
+        <div class="episode-fields">
+          <div><label class="field-label" for="stopped-season">Season</label><input id="stopped-season" name="stoppedSeason" type="number" min="1" max="1000" step="1" required disabled></div>
+          <div><label class="field-label" for="stopped-episode">Last episode watched</label><input id="stopped-episode" name="stoppedEpisode" type="number" min="1" max="1000" step="1" required disabled></div>
+        </div>
+        <p class="dialog-hint">Earlier seasons will be marked finished. This show will move to Stopped and leave the upcoming calendar. Uncheck “I’ve stopped watching” to return it to Active.</p>
+      </div>
       <p class="dialog-hint">Unwatched seasons turn yellow when they premiere. Ended shows move to Done once you’ve finished every season.</p>
       <div class="dialog-actions"><a id="show-source" target="_blank" rel="noopener noreferrer">Show details ↗</a><button class="primary-button" type="submit" disabled>Save progress</button></div>
     </form>
