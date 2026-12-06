@@ -76,6 +76,8 @@ Raised by Wolves uses the 2020 HBO Max sci-fi series and starts Ready at season 
 
 Cowboy Bebop (1998) uses the [original Japanese anime listing](https://www.tvmaze.com/shows/1121/cowboy-bebop) and starts Ready with its single season unwatched.
 
+Star Wars: Maul - Shadow Lord starts Watching at season 1. Season 2 is [announced for 2027](https://www.jedinews.com/events/articles/star-wars-maul-shadow-lord-season-2-confirmed-for-2027/), with no exact premiere date announced as of December 6, 2026. Its release window is kept in the show note until TVmaze lists a premiere date.
+
 On localhost, existing browser progress takes priority over repository defaults. Save it to the repository to share updated progress across devices; published pages always show that committed snapshot.
 
 ## Weekly release updates

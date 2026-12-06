@@ -272,6 +272,14 @@
       "tvmazeId": 1121,
       "watching": false,
       "watchedThrough": 0
+    },
+    {
+      "id": "maul-shadow-lord",
+      "title": "Star Wars: Maul - Shadow Lord",
+      "tvmazeId": 84190,
+      "watching": true,
+      "watchedThrough": 0,
+      "note": "Season 2 announced for 2027; exact premiere date TBA (checked December 6, 2026)."
     }
   ]
 }
