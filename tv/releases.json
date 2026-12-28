@@ -1284,6 +1284,27 @@
           "episodeCount": null
         }
       ]
+    },
+    "harry-potter": {
+      "tvmazeId": 68803,
+      "status": "Running",
+      "network": "HBO Max",
+      "url": "https://www.tvmaze.com/shows/68803/harry-potter",
+      "checkedAt": "2026-12-28T02:26:15+00:00",
+      "seasons": [
+        {
+          "number": 1,
+          "premiereDate": "2026-12-25",
+          "endDate": "2027-02-07",
+          "episodeCount": 8
+        },
+        {
+          "number": 2,
+          "premiereDate": null,
+          "endDate": null,
+          "episodeCount": null
+        }
+      ]
     }
   }
 }

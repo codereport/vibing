@@ -280,6 +280,13 @@
       "watching": false,
       "watchedThrough": 1,
       "note": "Season 2 announced for 2027; exact premiere date TBA (checked December 6, 2026)."
+    },
+    {
+      "id": "harry-potter",
+      "title": "Harry Potter",
+      "tvmazeId": 68803,
+      "watching": true,
+      "watchedThrough": 0
     }
   ]
 }
