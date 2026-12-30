@@ -91,8 +91,8 @@
       "id": "stick",
       "title": "Stick",
       "tvmazeId": 82227,
-      "watching": true,
-      "watchedThrough": 1,
+      "watching": false,
+      "watchedThrough": 2,
       "solo": true
     },
     {
