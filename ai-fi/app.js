@@ -1453,6 +1453,7 @@ const singleRatingEditor = document.querySelector("#singleRatingEditor");
 const storyRatingEditor = document.querySelector("#storyRatingEditor");
 const storyRatingsList = document.querySelector("#storyRatingsList");
 const storyRatingSummary = document.querySelector("#storyRatingSummary");
+const storyRankings = document.querySelector("#storyRankings");
 const finishDateEditor = document.querySelector("#finishDateEditor");
 const finishDateInput = document.querySelector("#finishDateInput");
 const previousDayButton = document.querySelector("#previousDayButton");
@@ -1757,13 +1758,13 @@ function bookCard(book, { rank = null, index = 0, todo = false, context = "defau
       </article>`;
   }
 
-  if (!canEditRatings) {
+  if (!canEditRatings && !book.stories) {
     return `<article class="${cardClass} is-readonly" style="--index:${index}">${inner}</article>`;
   }
 
   return `
     <article class="${cardClass} ${context === "current" ? "is-current" : ""}" style="--index:${index}">
-      <button class="book-trigger" type="button" data-rate-book="${book.id}" aria-label="Rate ${escapeHtml(book.title)}">
+      <button class="book-trigger" type="button" data-rate-book="${book.id}" aria-haspopup="dialog" aria-label="${canEditRatings ? "Rate" : "View story rankings for"} ${escapeHtml(book.title)}">
         ${inner}
       </button>
     </article>`;
@@ -1910,19 +1911,23 @@ function renderSeries() {
 }
 
 function renderDate() {
-  const dated = getVisibleBooks().filter((book) => book.readDate).sort((a, b) => new Date(b.readDate) - new Date(a.readDate));
+  const dated = getVisibleBooks().filter(hasBeenRead).sort((a, b) => {
+    if (!a.readDate) return b.readDate ? 1 : a.title.localeCompare(b.title);
+    if (!b.readDate) return -1;
+    return b.readDate.localeCompare(a.readDate) || a.title.localeCompare(b.title);
+  });
 
   viewRoot.innerHTML = `
     <div class="view-heading-row">
       <h2 class="section-label">Reading flight recorder</h2>
-      <span class="sort-note">Newest first · Continuous across years</span>
+      <span class="sort-note">Newest first · Undated reads last</span>
     </div>
     <section class="date-flow">
       <div class="date-grid">
         ${dated
           .map((book, index) => {
-            const year = book.readDate.slice(0, 4);
-            const previousYear = index ? dated[index - 1].readDate.slice(0, 4) : null;
+            const year = book.readDate?.slice(0, 4) || "Date unknown";
+            const previousYear = index ? dated[index - 1].readDate?.slice(0, 4) || "Date unknown" : null;
             return bookCard(book, {
               index,
               context: book.status === "finishing" ? "current" : "default",
@@ -1998,6 +2003,23 @@ function render() {
   hydrateCoverImages(viewRoot);
 }
 
+function renderStoryRankings(book) {
+  const scores = storyRatings[book.id] || {};
+  const topIds = new Set(storyAverage(book, scores) === null ? [] : topStoryRatings(book, scores).map(([id]) => id));
+  const ranked = [...book.stories].sort((a, b) => (scores[b.id] || 0) - (scores[a.id] || 0));
+  storyRankings.innerHTML = `
+    <p class="story-rating-copy">Stories ranked from highest to lowest. The highlighted top three determine the book’s score.</p>
+    <ol class="story-rankings-list" aria-label="Short stories ranked by rating">
+      ${ranked.map((story, index) => `
+        <li class="story-ranking ${topIds.has(story.id) ? "is-top-story" : ""}">
+          <span class="story-ranking-place" aria-hidden="true">${scores[story.id] ? String(index + 1).padStart(2, "0") : "—"}</span>
+          <span class="story-ranking-title">${escapeHtml(story.title)}</span>
+          <span class="story-top-label">Top 3</span>
+          <span class="story-ranking-score">${scores[story.id] ? `${scores[story.id].toFixed(1)}<small>/10</small>` : "Unrated"}</span>
+        </li>`).join("")}
+    </ol>`;
+}
+
 function renderStoryRatings(book) {
   storyRatingsList.innerHTML = book.stories.map((story) => `
     <div class="story-rating" data-story-row="${story.id}">
@@ -2035,18 +2057,18 @@ function updateStoryRatingPreview(book) {
 }
 
 function openRating(bookId) {
-  if (!canEditRatings) return;
-
   const book = BOOKS.find((item) => item.id === bookId);
-  if (!book) return;
+  if (!book || (!canEditRatings && !book.stories)) return;
   activeBookId = book.id;
   activeBookWasUnread = !hasBeenRead(book);
   activeStoryRatings = { ...storyRatings[book.id] };
   const isStoryCollection = Boolean(book.stories);
   ratingDialog.classList.toggle("is-story-collection", isStoryCollection);
+  ratingDialog.classList.toggle("is-view-only", !canEditRatings);
   singleRatingEditor.hidden = isStoryCollection;
-  ratingInput.disabled = isStoryCollection;
-  storyRatingEditor.hidden = !isStoryCollection;
+  ratingInput.disabled = isStoryCollection || !canEditRatings;
+  storyRatingEditor.hidden = !isStoryCollection || !canEditRatings;
+  storyRankings.hidden = !isStoryCollection || canEditRatings;
   ratingLabel.textContent = isStoryCollection ? "Top 3 story average" : "Your verdict";
   ratingOutput.htmlFor = "ratingInput";
   const currentRating = ratings[book.id];
@@ -2054,13 +2076,25 @@ function openRating(bookId) {
   ratingOutput.value = Number(ratingInput.value).toFixed(1);
   removeRating.hidden = isStoryCollection ? !Object.keys(activeStoryRatings).length : activeBookWasUnread || !currentRating;
   removeRating.textContent = isStoryCollection ? "Clear story ratings" : "Remove rating + date";
-  finishDateEditor.hidden = !activeBookWasUnread;
-  finishDateInput.disabled = !activeBookWasUnread;
-  finishDateInput.required = activeBookWasUnread;
-  finishDateInput.value = activeBookWasUnread ? localDateValue() : book.readDate;
+  const canSetFinishDate = canEditRatings && (activeBookWasUnread || isStoryCollection);
+  finishDateEditor.hidden = !canSetFinishDate;
+  finishDateInput.disabled = !canSetFinishDate;
+  finishDateInput.required = canSetFinishDate;
+  finishDateInput.value = book.readDate || localDateValue();
+  finishDateEditor.querySelector("label").textContent = isStoryCollection ? "Book finish date" : "Finish date";
+  finishDateEditor.querySelector("p").textContent = isStoryCollection
+    ? "One finish date for the whole collection. Defaults to today if no date is recorded."
+    : "Defaults to today. Adjust it before adding the book to your ranking.";
   finishDateInput.setCustomValidity("");
   saveRatingButton.textContent = activeBookWasUnread ? "Finish + add to ranking" : "Save to ranking";
-  if (isStoryCollection) renderStoryRatings(book);
+  if (isStoryCollection) {
+    if (canEditRatings) renderStoryRatings(book);
+    else {
+      ratingOutput.removeAttribute("for");
+      ratingOutput.value = currentRating ? currentRating.toFixed(1) : "—";
+      renderStoryRankings(book);
+    }
+  }
 
   const series = SERIES[book.series];
   const readingStatus = activeBookWasUnread
@@ -2162,7 +2196,7 @@ ratingForm.addEventListener("submit", (event) => {
       saveReadDates();
     }
   } else {
-    if (activeBookWasUnread) {
+    if (activeBookWasUnread || book.stories) {
       const finishDate = normalizeDateValue(finishDateInput.value);
       if (!finishDate) {
         finishDateInput.setCustomValidity("Choose a valid finish date.");

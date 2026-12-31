@@ -198,6 +198,12 @@ test("repository saves preserve story scores, recompute the book score and accep
     assert.deepEqual(readCatalog().stories, payload.storyRatings);
     assert.equal(readCatalog().books.find((book) => book.id === collectionId).readDate, null);
 
+    result = apply({ ...payload, readDates: { ...payload.readDates, [collectionId]: "2026-12-30" } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readCatalog().books.find((book) => book.id === collectionId).readDate, "2026-12-30");
+    assert.deepEqual(readCatalog().stories, payload.storyRatings);
+    assert.equal(readCatalog().ratings[collectionId], 9.3);
+
     const { storyRatings: omitted, ...legacyPayload } = payload;
     result = apply(legacyPayload);
     assert.equal(result.status, 0, result.stderr);
@@ -216,4 +222,61 @@ test("repository saves preserve story scores, recompute the book score and accep
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
+});
+
+function shelf(options = {}) {
+  const session = browser({ editable: false, ...options });
+  session.load();
+  session.loadStories();
+  session.run(`
+    const currentCollection = "ai-fi";
+    const COLLECTION_META = { "ai-fi": { name: "AI-FI" } };
+    const viewRoot = { innerHTML: "" };
+    const storyRankings = { innerHTML: "" };
+    function getVisibleBooks() { return BOOKS; }
+    ${source.slice(source.indexOf("function escapeHtml("), source.indexOf("function queueItem("))}
+    ${source.slice(source.indexOf("function hasBeenRead("), source.indexOf("function renderStats("))}
+    ${source.slice(source.indexOf("function renderDate("), source.indexOf("function hydrateCoverImages("))}
+    ${source.slice(source.indexOf("function renderStoryRankings("), source.indexOf("function renderStoryRatings("))}
+  `);
+  return session;
+}
+
+test("By date includes undated finished books after dated reads and excludes unread books", () => {
+  const session = shelf();
+  const html = session.run("renderDate(); viewRoot.innerHTML;");
+  assert.match(html, /Date unknown/);
+  assert.match(html, /Read · Date not recorded/);
+  assert.ok(html.indexOf("Cover of Stories of Your Life and Others") > html.indexOf("Cover of The Dark Forest"));
+  assert.doesNotMatch(html, /Cover of Children of Ruin/);
+  assert.equal(session.run(`BOOKS.find((book) => book.id === "${collectionId}").readDate`), null);
+});
+
+test("recording a finish date moves the story collection into chronological order", () => {
+  const session = shelf();
+  const html = session.run(`BOOKS.find((book) => book.id === "${collectionId}").readDate = "2026-12-31"; renderDate(); viewRoot.innerHTML;`);
+  assert.ok(html.indexOf("Cover of Stories of Your Life and Others") < html.indexOf("Cover of The Dark Forest"));
+  assert.doesNotMatch(html, /Date unknown/);
+});
+
+test("published story collections open rankings while regular books remain read-only", () => {
+  const session = shelf();
+  const collection = session.run(`bookCard(BOOKS.find((book) => book.id === "${collectionId}"))`);
+  assert.match(collection, /<button[^>]+aria-label="View story rankings for Stories of Your Life and Others"/);
+  assert.match(collection, /aria-haspopup="dialog"/);
+  const regularBook = session.run('bookCard(BOOKS.find((book) => book.id === "dark-forest"))');
+  assert.doesNotMatch(regularBook, /<button/);
+});
+
+test("published story rankings sort scores, highlight the top three and show unrated stories last", () => {
+  const session = shelf({ defaultStories: { [collectionId]: storyScores } });
+  const html = session.run(`renderStoryRankings(BOOKS.find((book) => book.id === "${collectionId}")); storyRankings.innerHTML;`);
+  assert.ok(html.indexOf("Tower of Babylon") < html.indexOf("Understand"));
+  assert.ok(html.indexOf("Understand") < html.indexOf("Division by Zero"));
+  assert.ok(html.indexOf("Division by Zero") < html.indexOf("Story of Your Life"));
+  assert.ok(html.indexOf("Story of Your Life") < html.indexOf("Seventy-Two Letters"));
+  assert.equal((html.match(/<li /g) || []).length, 8);
+  assert.equal((html.match(/is-top-story/g) || []).length, 3);
+  assert.match(html, /Unrated/);
+  assert.doesNotMatch(html, /<input|<button/);
 });

@@ -79,7 +79,7 @@
 
     <dialog class="rating-dialog" id="ratingDialog" aria-labelledby="dialogBookTitle">
       <form method="dialog" id="ratingForm">
-        <button class="dialog-close" value="cancel" aria-label="Close rating panel" type="submit">×</button>
+        <button class="dialog-close" value="cancel" aria-label="Close rating panel" type="submit" formnovalidate>×</button>
         <div class="dialog-book" id="dialogBook"></div>
         <div class="rating-editor">
           <p class="eyebrow" id="ratingLabel">Your verdict</p>
@@ -98,11 +98,6 @@
             />
             <div class="range-labels" aria-hidden="true"><span>1</span><span>Essential</span><span>10</span></div>
           </div>
-          <div id="storyRatingEditor" hidden>
-            <p class="story-rating-copy">Rate each story out of ten. The book’s score is the average of your three highest ratings.</p>
-            <p class="story-rating-summary" id="storyRatingSummary" aria-live="polite"></p>
-            <div id="storyRatingsList"></div>
-          </div>
           <div class="finish-date-editor" id="finishDateEditor" hidden>
             <div class="finish-date-heading">
               <label for="finishDateInput">Finish date</label>
@@ -111,9 +106,15 @@
             <input id="finishDateInput" name="finishDate" type="date" />
             <p>Defaults to today. Adjust it before adding the book to your ranking.</p>
           </div>
+          <div id="storyRatingEditor" hidden>
+            <p class="story-rating-copy">Rate each story out of ten. The book’s score is the average of your three highest ratings.</p>
+            <p class="story-rating-summary" id="storyRatingSummary" aria-live="polite"></p>
+            <div id="storyRatingsList"></div>
+          </div>
+          <div id="storyRankings" hidden></div>
           <div class="dialog-actions">
             <button class="save-rating" id="saveRating" value="save" type="submit">Save to ranking</button>
-            <button class="remove-rating" id="removeRating" value="remove" type="submit">Remove rating + date</button>
+            <button class="remove-rating" id="removeRating" value="remove" type="submit" formnovalidate>Remove rating + date</button>
           </div>
           <p class="save-note">Changes live in this browser until you export site data from About and apply it to the repository.</p>
         </div>

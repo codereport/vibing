@@ -2,9 +2,11 @@
 
 The site keeps edits in browser `localStorage` so ratings can be changed without a backend. Those local values are not part of the Git repository until they are exported and applied.
 
-*Stories of Your Life and Others* by Ted Chiang starts in the rating queue in both collections, with a slider for each of its eight stories. Story scores start unrated and can be saved as a draft. Once at least three stories are rated, the book’s score is the average of the three highest scores, rounded to one decimal place. The top three are highlighted in the editor. Individual story scores are included in browser storage, JSON backups and **Save to repository**. Its finish date is left unrecorded.
+*Stories of Your Life and Others* by Ted Chiang has a slider for each of its eight stories in the local editor. Story scores start unrated and can be saved as a draft. Once at least three stories are rated, the book’s score is the average of the three highest scores, rounded to one decimal place. The top three are highlighted in the editor. Individual story scores are included in browser storage, JSON backups and **Save to repository**. On the published site, click the collection in any view to see its stories ranked by score, with the top three highlighted. **By date** includes finished books without a recorded finish date after the dated books, marked **Date unknown**.
 
 On reload, saved repository scores fill gaps in older browser snapshots. Local scores take precedence, and explicitly cleared ratings stay cleared.
+
+Story collections use one **Book finish date** for the whole book, shown above the story sliders in the local editor. Set or revise it there; it is saved with the story ratings, included in exports, and used to place the book in **By date**.
 
 Click the **AI-FI / SCI-FI** logo or press **T** to toggle collections while keeping the current view. SCI-FI includes every AI-FI book plus the wider science-fiction shelf: **The Ender Quintet**, **The Shadow Quintet**, **Red Rising**, **Mars Trilogy**, **The Hainish Cycle** and the standalones **A Scanner Darkly**, **Flowers for Algernon**, **Dark Matter**, **The Time Machine**, **The War of the Worlds** and **The War in the Air**. **Revelation Space**, **Imperial Radch Trilogy**, **Hyperion Cantos** and **The Culture Series** appear in both collections. In **By series**, click an unread book to add a finish date and rating. The selected collection stays in the URL across reloads; ratings and exports always cover both collections.
 

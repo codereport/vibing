@@ -1298,6 +1298,56 @@ dialog::backdrop {
   opacity: 0.4;
 }
 
+.is-view-only .dialog-actions,
+.is-view-only .save-note {
+  display: none;
+}
+
+.story-rankings-list {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story-ranking {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.story-ranking-place {
+  color: #747773;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.story-ranking-title {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.story-ranking-score {
+  min-width: 50px;
+  color: var(--paper-muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: right;
+}
+
+.story-ranking-score small {
+  margin-left: 3px;
+  color: #747773;
+  font-size: 9px;
+}
+
+.is-top-story .story-ranking-score {
+  color: var(--acid);
+}
+
 .finish-date-editor {
   margin-top: 29px;
   padding: 18px 0 20px;
@@ -1359,7 +1409,7 @@ dialog::backdrop {
   line-height: 1.45;
 }
 
-.finish-date-editor:not([hidden]) + .dialog-actions {
+.finish-date-editor:not([hidden]) ~ .dialog-actions {
   margin-top: 24px;
 }
 
