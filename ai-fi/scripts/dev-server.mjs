@@ -85,8 +85,9 @@ const server = createServer(async (request, response) => {
       const details = await applyReadingData(payload);
       const ratingCount = Object.keys(payload.ratings || {}).length;
       const finishDateCount = Object.keys(payload.readDates || {}).length;
+      const storyCount = Object.values(payload.storyRatings || {}).reduce((sum, scores) => sum + Object.keys(scores).length, 0);
       sendJson(response, 200, {
-        message: `Saved ${ratingCount} ratings and ${finishDateCount} finish dates to app.js. Ready to commit.`,
+        message: `Saved ${ratingCount} ratings, ${finishDateCount} finish dates and ${storyCount} story ratings to app.js. Ready to commit.`,
         details,
       });
     } catch (error) {

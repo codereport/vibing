@@ -77,25 +77,32 @@
       </a>
     </footer>
 
-    <dialog class="rating-dialog" id="ratingDialog">
+    <dialog class="rating-dialog" id="ratingDialog" aria-labelledby="dialogBookTitle">
       <form method="dialog" id="ratingForm">
         <button class="dialog-close" value="cancel" aria-label="Close rating panel" type="submit">×</button>
         <div class="dialog-book" id="dialogBook"></div>
         <div class="rating-editor">
-          <p class="eyebrow">Your verdict</p>
+          <p class="eyebrow" id="ratingLabel">Your verdict</p>
           <output id="ratingOutput" for="ratingInput">8.0</output>
           <span class="out-of">/ 10</span>
-          <input
-            type="range"
-            id="ratingInput"
-            name="rating"
-            min="1"
-            max="10"
-            step="0.1"
-            value="8"
-            aria-label="Rating out of ten"
-          />
-          <div class="range-labels" aria-hidden="true"><span>1</span><span>Essential</span><span>10</span></div>
+          <div id="singleRatingEditor">
+            <input
+              type="range"
+              id="ratingInput"
+              name="rating"
+              min="1"
+              max="10"
+              step="0.1"
+              value="8"
+              aria-label="Rating out of ten"
+            />
+            <div class="range-labels" aria-hidden="true"><span>1</span><span>Essential</span><span>10</span></div>
+          </div>
+          <div id="storyRatingEditor" hidden>
+            <p class="story-rating-copy">Rate each story out of ten. The book’s score is the average of your three highest ratings.</p>
+            <p class="story-rating-summary" id="storyRatingSummary" aria-live="polite"></p>
+            <div id="storyRatingsList"></div>
+          </div>
           <div class="finish-date-editor" id="finishDateEditor" hidden>
             <div class="finish-date-heading">
               <label for="finishDateInput">Finish date</label>

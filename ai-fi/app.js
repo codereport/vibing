@@ -1142,6 +1142,27 @@ const BOOKS = [
     work: "OL17346835W",
     accent: "#4c7b73",
   },
+  {
+    id: "stories-of-your-life-and-others",
+    title: "Stories of Your Life and Others",
+    author: "Ted Chiang",
+    readDate: null,
+    toRate: true,
+    series: "stories-of-your-life-and-others",
+    seriesOrder: 1,
+    cover: "isbn:9781101972120",
+    accent: "#a16c43",
+    stories: [
+      { id: "tower-of-babylon", title: "Tower of Babylon" },
+      { id: "understand", title: "Understand" },
+      { id: "division-by-zero", title: "Division by Zero" },
+      { id: "story-of-your-life", title: "Story of Your Life" },
+      { id: "seventy-two-letters", title: "Seventy-Two Letters" },
+      { id: "evolution-of-human-science", title: "The Evolution of Human Science" },
+      { id: "hell-is-the-absence-of-god", title: "Hell Is the Absence of God" },
+      { id: "liking-what-you-see", title: "Liking What You See: A Documentary" },
+    ],
+  },
 ];
 
 const SERIES = {
@@ -1306,6 +1327,24 @@ const SERIES = {
     author: "Iain M. Banks",
     description: "A civilization guided by powerful machine Minds grapples with freedom, intervention and the cost of utopia.",
   },
+  "stories-of-your-life-and-others": {
+    name: "Stories of Your Life and Others",
+    author: "Ted Chiang · Story collection",
+    description: "Eight stories exploring language, intelligence and the limits of human understanding. Rated by the average of your top three stories.",
+  },
+};
+
+const DEFAULT_STORY_RATINGS = {
+  "stories-of-your-life-and-others": {
+    "tower-of-babylon": 7.5,
+    "understand": 9.7,
+    "division-by-zero": 9.5,
+    "evolution-of-human-science": 9,
+    "liking-what-you-see": 8.8,
+    "story-of-your-life": 8.6,
+    "seventy-two-letters": 8,
+    "hell-is-the-absence-of-god": 8.2
+  }
 };
 
 const DEFAULT_RATINGS = {
@@ -1316,6 +1355,7 @@ const DEFAULT_RATINGS = {
   "enders-game": 9.5,
   "ready-player-two": 9.5,
   "permutation-city": 9.4,
+  "stories-of-your-life-and-others": 9.4,
   "deaths-end": 9.2,
   "prime-intellect": 9.2,
   "children-of-the-mind": 9.1,
@@ -1391,6 +1431,7 @@ const COLLECTION_META = {
 const storageKey = "ai-fi-ratings-v2";
 const legacyStorageKey = "ai-fi-ratings-v1";
 const readDatesStorageKey = "ai-fi-read-dates-v1";
+const storyRatingsStorageKey = "ai-fi-story-ratings-v1";
 const editableHosts = new Set(["localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0"]);
 const canEditRatings = editableHosts.has(window.location.hostname) || window.location.hostname.endsWith(".localhost");
 const viewRoot = document.querySelector("#viewRoot");
@@ -1407,6 +1448,11 @@ const ratingForm = document.querySelector("#ratingForm");
 const dialogBook = document.querySelector("#dialogBook");
 const ratingInput = document.querySelector("#ratingInput");
 const ratingOutput = document.querySelector("#ratingOutput");
+const ratingLabel = document.querySelector("#ratingLabel");
+const singleRatingEditor = document.querySelector("#singleRatingEditor");
+const storyRatingEditor = document.querySelector("#storyRatingEditor");
+const storyRatingsList = document.querySelector("#storyRatingsList");
+const storyRatingSummary = document.querySelector("#storyRatingSummary");
 const finishDateEditor = document.querySelector("#finishDateEditor");
 const finishDateInput = document.querySelector("#finishDateInput");
 const previousDayButton = document.querySelector("#previousDayButton");
@@ -1424,16 +1470,18 @@ const canonicalReadDates = Object.fromEntries(
 
 let activeBookId = null;
 let activeBookWasUnread = false;
+let activeStoryRatings = {};
 let currentView = getInitialView();
 let currentCollection = getInitialCollection();
 let readDateOverrides = loadReadDates();
 applyReadDates(readDateOverrides);
-let ratings = loadRatings();
+let storyRatings = loadStoryRatings();
+let ratings = withStoryAverages(loadRatings(), storyRatings);
 
 document.body.classList.toggle("is-readonly", !canEditRatings);
 importRatingsButton.hidden = !canEditRatings;
 ratingTransferCopy.textContent = canEditRatings
-  ? "Save local ratings and finish dates directly to app.js when using the AI-FI development server."
+  ? "Save book ratings, story ratings and finish dates directly to app.js when using the AI-FI development server."
   : "The published reading record is read-only. Download a JSON snapshot for safekeeping.";
 
 function getInitialView() {
@@ -1556,6 +1604,65 @@ function mergeSavedRatings(saved) {
   return merged;
 }
 
+function normalizeStoryRatings(candidate) {
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return {};
+  return Object.fromEntries(
+    BOOKS.filter((book) => book.stories && Object.hasOwn(candidate, book.id)).map((book) => {
+      const scores = candidate[book.id];
+      return [book.id, Object.fromEntries(
+        book.stories
+          .filter((story) => scores && !Array.isArray(scores) && Number(scores[story.id]) >= 1 && Number(scores[story.id]) <= 10)
+          .map((story) => [story.id, Number(Number(scores[story.id]).toFixed(1))]),
+      )];
+    }),
+  );
+}
+
+function loadStoryRatings() {
+  if (!canEditRatings) return normalizeStoryRatings(DEFAULT_STORY_RATINGS);
+  try {
+    const saved = JSON.parse(localStorage.getItem(storyRatingsStorageKey));
+    return normalizeStoryRatings({ ...DEFAULT_STORY_RATINGS, ...saved });
+  } catch {
+    return normalizeStoryRatings(DEFAULT_STORY_RATINGS);
+  }
+}
+
+function saveStoryRatings() {
+  if (!canEditRatings) return;
+  try {
+    const saved = Object.fromEntries(BOOKS.filter((book) => book.stories).map((book) => [book.id, storyRatings[book.id] || {}]));
+    localStorage.setItem(storyRatingsStorageKey, JSON.stringify(saved));
+  } catch {
+    // The shelf still works for the current session when storage is unavailable.
+  }
+}
+
+function topStoryRatings(book, scores = {}) {
+  return book.stories
+    .filter((story) => Number.isFinite(scores[story.id]) && scores[story.id] >= 1 && scores[story.id] <= 10)
+    .map((story) => [story.id, scores[story.id]])
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 3);
+}
+
+function storyAverage(book, scores) {
+  const topThree = topStoryRatings(book, scores);
+  return topThree.length === 3
+    ? Number((topThree.reduce((sum, [, score]) => sum + score, 0) / 3).toFixed(1))
+    : null;
+}
+
+function withStoryAverages(bookRatings, scores) {
+  const combined = { ...bookRatings };
+  BOOKS.filter((book) => book.stories).forEach((book) => {
+    const average = storyAverage(book, scores[book.id]);
+    if (average === null) delete combined[book.id];
+    else combined[book.id] = average;
+  });
+  return combined;
+}
+
 function normalizeRatings(candidate) {
   return Object.fromEntries(
     Object.entries(candidate)
@@ -1621,7 +1728,7 @@ function bookCard(book, { rank = null, index = 0, todo = false, context = "defau
     ? `Book ${book.orderLabel || book.seriesOrder} · To read`
     : book.status === "finishing"
       ? "Finishing tomorrow"
-      : `Read ${displayDate(book.readDate)}`;
+      : book.readDate ? `Read ${displayDate(book.readDate)}` : "Read · Date not recorded";
 
   const inner = `
     ${bookCover(book)}
@@ -1663,7 +1770,9 @@ function bookCard(book, { rank = null, index = 0, todo = false, context = "defau
 }
 
 function queueItem(book) {
-  const status = book.status === "finishing" ? "Finishing Aug 26 · Rate when done" : `Read ${displayDate(book.readDate)}`;
+  const status = book.stories
+    ? `${Object.keys(storyRatings[book.id] || {}).length} / ${book.stories.length} stories rated · Top 3 average`
+    : book.status === "finishing" ? "Finishing Aug 26 · Rate when done" : `Read ${displayDate(book.readDate)}`;
   return `
     <button class="queue-item ${book.status === "finishing" ? "is-current" : ""}" type="button" data-rate-book="${book.id}">
       <span class="queue-cover" style="--fallback-accent:${book.accent}">
@@ -1686,11 +1795,15 @@ function seriesAverage(seriesId) {
   return scored.reduce((sum, value) => sum + Number(value), 0) / scored.length;
 }
 
+function hasBeenRead(book) {
+  return Boolean(book.readDate || book.toRate);
+}
+
 function renderStats() {
   const books = getVisibleBooks();
-  const readCount = books.filter((book) => book.readDate && book.status !== "finishing").length;
+  const readCount = books.filter((book) => hasBeenRead(book) && book.status !== "finishing").length;
   const ratedCount = books.filter((book) => ratings[book.id]).length;
-  const todoCount = books.filter((book) => !book.readDate).length;
+  const todoCount = books.filter((book) => !hasBeenRead(book)).length;
   const stats =
     currentView === "series"
       ? [
@@ -1707,7 +1820,7 @@ function renderStats() {
         : [
             [ratedCount, "Ranked"],
             [readCount, "Read"],
-            [books.filter((book) => book.readDate && !ratings[book.id]).length, "Awaiting score"],
+            [books.filter((book) => hasBeenRead(book) && !ratings[book.id]).length, "Awaiting score"],
           ];
 
   collectionStats.innerHTML = stats
@@ -1721,7 +1834,7 @@ function renderRanking() {
     const byRating = ratings[b.id] - ratings[a.id];
     return byRating || a.title.localeCompare(b.title);
   });
-  const queue = books.filter((book) => book.readDate && !ratings[book.id]).sort((a, b) => {
+  const queue = books.filter((book) => hasBeenRead(book) && !ratings[book.id]).sort((a, b) => {
     if (a.status === "finishing") return -1;
     if (b.status === "finishing") return 1;
     return new Date(b.readDate) - new Date(a.readDate);
@@ -1788,7 +1901,7 @@ function renderSeries() {
               </div>
             </div>
             <div class="series-books ${group.books.length > 3 ? "is-long" : ""}" style="--book-count:${group.books.length}">
-              ${group.books.map((book, index) => bookCard(book, { index, todo: !book.readDate, context: "series" })).join("")}
+              ${group.books.map((book, index) => bookCard(book, { index, todo: !hasBeenRead(book), context: "series" })).join("")}
             </div>
           </section>`,
         )
@@ -1840,9 +1953,9 @@ function hydrateCoverImages(root = document) {
 
 function render() {
   const books = getVisibleBooks();
-  const readCount = books.filter((book) => book.readDate && book.status !== "finishing").length;
+  const readCount = books.filter((book) => hasBeenRead(book) && book.status !== "finishing").length;
   const ratedCount = books.filter((book) => ratings[book.id]).length;
-  const todoCount = books.filter((book) => !book.readDate).length;
+  const todoCount = books.filter((book) => !hasBeenRead(book)).length;
   const collection = COLLECTION_META[currentCollection];
   const nextCollection = COLLECTION_META[currentCollection === "ai-fi" ? "sci-fi" : "ai-fi"];
 
@@ -1885,30 +1998,76 @@ function render() {
   hydrateCoverImages(viewRoot);
 }
 
+function renderStoryRatings(book) {
+  storyRatingsList.innerHTML = book.stories.map((story) => `
+    <div class="story-rating" data-story-row="${story.id}">
+      <div class="story-rating-heading">
+        <label for="story-rating-${story.id}">${escapeHtml(story.title)}</label>
+        <span class="story-top-label">Top 3</span>
+        <output for="story-rating-${story.id}" data-story-output="${story.id}">—</output>
+        <button class="clear-story-rating" type="button" data-clear-story="${story.id}" aria-label="Clear rating for ${escapeHtml(story.title)}" hidden>×</button>
+      </div>
+      <input type="range" id="story-rating-${story.id}" data-story-id="${story.id}" min="1" max="10" step="0.1" value="${activeStoryRatings[story.id] || 8}" aria-describedby="storyRatingSummary" />
+    </div>`).join("");
+  ratingOutput.htmlFor = book.stories.map((story) => `story-rating-${story.id}`).join(" ");
+  updateStoryRatingPreview(book);
+}
+
+function updateStoryRatingPreview(book) {
+  const topThree = topStoryRatings(book, activeStoryRatings);
+  const average = storyAverage(book, activeStoryRatings);
+  const count = Object.keys(activeStoryRatings).length;
+  const topIds = new Set(average === null ? [] : topThree.map(([id]) => id));
+  ratingOutput.value = average === null ? "—" : average.toFixed(1);
+  storyRatingSummary.textContent = average === null
+    ? `${count} / ${book.stories.length} rated · Rate ${3 - count} more to rank the book.`
+    : `${count} / ${book.stories.length} rated · (${topThree.map(([, score]) => score.toFixed(1)).join(" + ")}) ÷ 3 = ${average.toFixed(1)}`;
+  saveRatingButton.textContent = average === null ? "Save story ratings" : "Save to ranking";
+  book.stories.forEach((story) => {
+    const score = activeStoryRatings[story.id];
+    const row = storyRatingsList.querySelector(`[data-story-row="${story.id}"]`);
+    row.classList.toggle("is-top-story", topIds.has(story.id));
+    row.classList.toggle("is-unrated", !score);
+    row.querySelector("output").value = score ? score.toFixed(1) : "—";
+    row.querySelector("input").setAttribute("aria-valuetext", score ? `${score.toFixed(1)} out of 10` : "Not rated; adjust to rate");
+    row.querySelector("button").hidden = !score;
+  });
+}
+
 function openRating(bookId) {
   if (!canEditRatings) return;
 
   const book = BOOKS.find((item) => item.id === bookId);
   if (!book) return;
   activeBookId = book.id;
-  activeBookWasUnread = !book.readDate;
+  activeBookWasUnread = !hasBeenRead(book);
+  activeStoryRatings = { ...storyRatings[book.id] };
+  const isStoryCollection = Boolean(book.stories);
+  ratingDialog.classList.toggle("is-story-collection", isStoryCollection);
+  singleRatingEditor.hidden = isStoryCollection;
+  ratingInput.disabled = isStoryCollection;
+  storyRatingEditor.hidden = !isStoryCollection;
+  ratingLabel.textContent = isStoryCollection ? "Top 3 story average" : "Your verdict";
+  ratingOutput.htmlFor = "ratingInput";
   const currentRating = ratings[book.id];
   ratingInput.value = currentRating || 8;
   ratingOutput.value = Number(ratingInput.value).toFixed(1);
-  removeRating.hidden = activeBookWasUnread || !currentRating;
+  removeRating.hidden = isStoryCollection ? !Object.keys(activeStoryRatings).length : activeBookWasUnread || !currentRating;
+  removeRating.textContent = isStoryCollection ? "Clear story ratings" : "Remove rating + date";
   finishDateEditor.hidden = !activeBookWasUnread;
   finishDateInput.disabled = !activeBookWasUnread;
   finishDateInput.required = activeBookWasUnread;
   finishDateInput.value = activeBookWasUnread ? localDateValue() : book.readDate;
   finishDateInput.setCustomValidity("");
   saveRatingButton.textContent = activeBookWasUnread ? "Finish + add to ranking" : "Save to ranking";
+  if (isStoryCollection) renderStoryRatings(book);
 
   const series = SERIES[book.series];
   const readingStatus = activeBookWasUnread
     ? `Ready to finish · ${series ? series.name : "Unread"}`
     : book.status === "finishing"
       ? "Finishing Aug 26, 2026"
-      : `Read ${displayDate(book.readDate, { long: true })}`;
+      : book.readDate ? `Read ${displayDate(book.readDate, { long: true })}` : "Read · Finish date not recorded";
 
   dialogBook.innerHTML = `
     <div class="cover-fallback" style="--fallback-accent:${book.accent}" aria-hidden="true">
@@ -1916,7 +2075,7 @@ function openRating(bookId) {
     </div>
     <img data-cover src="${coverUrl(book)}" alt="Cover of ${escapeHtml(book.title)}" />
     <div class="dialog-book-copy">
-      <h2>${escapeHtml(book.title)}</h2>
+      <h2 id="dialogBookTitle">${escapeHtml(book.title)}</h2>
       <p>${escapeHtml(book.author)} · ${escapeHtml(readingStatus)}</p>
     </div>`;
 
@@ -1957,6 +2116,23 @@ ratingInput.addEventListener("input", () => {
   ratingOutput.value = Number(ratingInput.value).toFixed(1);
 });
 
+storyRatingsList.addEventListener("input", (event) => {
+  const input = event.target.closest("[data-story-id]");
+  if (!input) return;
+  activeStoryRatings[input.dataset.storyId] = Number(Number(input.value).toFixed(1));
+  updateStoryRatingPreview(BOOKS.find((book) => book.id === activeBookId));
+});
+
+storyRatingsList.addEventListener("click", (event) => {
+  const clear = event.target.closest("[data-clear-story]");
+  if (!clear) return;
+  delete activeStoryRatings[clear.dataset.clearStory];
+  const row = clear.closest("[data-story-row]");
+  row.querySelector("input").value = 8;
+  row.querySelector("input").focus();
+  updateStoryRatingPreview(BOOKS.find((book) => book.id === activeBookId));
+});
+
 finishDateInput.addEventListener("input", () => finishDateInput.setCustomValidity(""));
 
 previousDayButton.addEventListener("click", () => {
@@ -1974,12 +2150,17 @@ ratingForm.addEventListener("submit", (event) => {
   if (!activeBookId || !["save", "remove"].includes(action)) return;
 
   event.preventDefault();
+  const book = BOOKS.find((item) => item.id === activeBookId);
   if (action === "remove") {
     ratings = Object.fromEntries(Object.entries(ratings).filter(([id]) => id !== activeBookId));
-    readDateOverrides[activeBookId] = null;
-    const book = BOOKS.find((item) => item.id === activeBookId);
-    if (book) book.readDate = null;
-    saveReadDates();
+    if (book.stories) {
+      storyRatings[activeBookId] = {};
+      saveStoryRatings();
+    } else {
+      readDateOverrides[activeBookId] = null;
+      book.readDate = null;
+      saveReadDates();
+    }
   } else {
     if (activeBookWasUnread) {
       const finishDate = normalizeDateValue(finishDateInput.value);
@@ -1989,13 +2170,18 @@ ratingForm.addEventListener("submit", (event) => {
         return;
       }
 
-      const book = BOOKS.find((item) => item.id === activeBookId);
       readDateOverrides[activeBookId] = finishDate;
-      if (book) book.readDate = finishDate;
+      book.readDate = finishDate;
       saveReadDates();
     }
 
-    ratings[activeBookId] = Number(Number(ratingInput.value).toFixed(1));
+    if (book.stories) {
+      storyRatings[activeBookId] = { ...activeStoryRatings };
+      ratings = withStoryAverages(ratings, storyRatings);
+      saveStoryRatings();
+    } else {
+      ratings[activeBookId] = Number(Number(ratingInput.value).toFixed(1));
+    }
   }
 
   saveRatings();
@@ -2008,9 +2194,10 @@ document.querySelector("#aboutButton").addEventListener("click", () => aboutDial
 function readingDataPayload() {
   return {
     app: "AI-FI",
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     ratings,
+    storyRatings,
     readDates: Object.fromEntries(
       BOOKS.filter((book) => book.readDate).map((book) => [book.id, book.readDate]),
     ),
@@ -2078,7 +2265,9 @@ importRatingsInput.addEventListener("change", async () => {
       throw new Error("No valid reading data found");
     }
 
-    ratings = imported;
+    if (Object.hasOwn(payload, "storyRatings")) storyRatings = normalizeStoryRatings(payload.storyRatings);
+    ratings = withStoryAverages(imported, storyRatings);
+    saveStoryRatings();
     if (hasReadDates) {
       readDateOverrides = readDateOverridesFromSnapshot(importedReadDates);
       applyReadDates(readDateOverrides);
