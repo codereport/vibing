@@ -1146,7 +1146,7 @@ const BOOKS = [
     id: "stories-of-your-life-and-others",
     title: "Stories of Your Life and Others",
     author: "Ted Chiang",
-    readDate: null,
+    readDate: "2026-12-31",
     toRate: true,
     series: "stories-of-your-life-and-others",
     seriesOrder: 1,
@@ -1339,11 +1339,11 @@ const DEFAULT_STORY_RATINGS = {
     "tower-of-babylon": 7.5,
     "understand": 9.7,
     "division-by-zero": 9.5,
-    "evolution-of-human-science": 9,
-    "liking-what-you-see": 8.8,
     "story-of-your-life": 8.6,
     "seventy-two-letters": 8,
-    "hell-is-the-absence-of-god": 8.2
+    "evolution-of-human-science": 9,
+    "hell-is-the-absence-of-god": 8.2,
+    "liking-what-you-see": 8.8
   }
 };
 
